@@ -154,8 +154,16 @@ public class TopicConsumer {
                     result = LoadResult.SUCCESS;
                     log.info(FUNCTIONAL, "Nombre de best ppn trouvé : " + currentWork.getExecutionReport().getNbBestPpnFind() + "/" + currentWork.getExecutionReport().getNbtotalLines());
                 }
-            } catch (IllegalPackageException | IllegalDateException | Exception e) {
+            } catch (IllegalPackageException | IllegalDateException e) {
                 // Ces deux exceptions métier héritent de Throwable, pas d'Exception.
+                result = LoadResult.FAILED;
+                failure = e;
+                log.error(FUNCTIONAL, "Le nom du fichier " + filename + " n'est pas correct. " + e);
+            } catch (IllegalProviderException e) {
+                result = LoadResult.FAILED;
+                failure = e;
+                log.error(FUNCTIONAL, e.getMessage());
+            } catch (Exception e) {
                 result = LoadResult.FAILED;
                 failure = e;
                 interrupted = e instanceof InterruptedException;

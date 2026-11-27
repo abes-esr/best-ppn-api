@@ -3,12 +3,20 @@ package fr.abes.bestppn.kafka;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.abes.bestppn.exception.BestPpnException;
 import fr.abes.bestppn.exception.IllegalDateException;
+import fr.abes.bestppn.exception.IllegalPackageException;
+import fr.abes.bestppn.exception.IllegalProviderException;
 import fr.abes.bestppn.model.dto.kafka.LigneKbartDto;
 import fr.abes.bestppn.model.entity.bacon.Provider;
 import fr.abes.bestppn.model.entity.bacon.ProviderPackage;
 import fr.abes.bestppn.service.*;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.ThreadContext;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +29,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -158,6 +167,49 @@ class TopicConsumerSummaryTest {
         assertDoesNotThrow(() -> send("", true));
 
         assertSummary("", "FAILED", 0);
+        assertTrue(pending.isEmpty());
+    }
+
+    static Stream<Throwable> functionalCommitFailures() {
+        return Stream.of(
+                new IllegalPackageException(new IllegalArgumentException("Nom de bouquet invalide")),
+                new IllegalDateException(new IllegalArgumentException("Date incorrecte")),
+                new IllegalProviderException("Provider TEST inconnu"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("functionalCommitFailures")
+    void functionalCommitFailureLogsFunctionalMarkerAndPublishesFailed(Throwable failure) throws Throwable {
+        doThrow(failure).when(kbart).commitDatas("TEST", base + ".tsv");
+        List<LogEvent> events = new ArrayList<>();
+        Logger logger = (Logger) LogManager.getLogger(TopicConsumer.class);
+        AbstractAppender appender = new AbstractAppender("testCapture", null, null, false, Property.EMPTY_ARRAY) {
+            @Override
+            public void append(LogEvent event) {
+                events.add(event.toImmutable());
+            }
+        };
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertDoesNotThrow(() -> send("", true));
+        } finally {
+            logger.removeAppender(appender);
+            appender.stop();
+        }
+
+        assertSummary("", "FAILED", 0);
+        verify(email).sendProductionErrorEmail(base + ".tsv", failure.getMessage());
+        assertTrue(events.stream().anyMatch(e ->
+                e.getLevel() == Level.ERROR
+                        && e.getMarker() != null
+                        && "FUNCTIONAL".equals(e.getMarker().getName())),
+                "Les exceptions métier de finalisation doivent être loggées avec le marqueur FUNCTIONAL");
+        assertFalse(events.stream().anyMatch(e ->
+                e.getLevel() == Level.ERROR
+                        && e.getMarker() != null
+                        && "TECHNICAL".equals(e.getMarker().getName())),
+                "Les exceptions métier de finalisation ne doivent pas passer en TECHNICAL");
         assertTrue(pending.isEmpty());
     }
 
