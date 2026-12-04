@@ -1,6 +1,7 @@
 package fr.abes.bestppn.service;
 
 import fr.abes.bestppn.model.entity.ExecutionReport;
+import fr.abes.bestppn.utils.LoadResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -17,23 +18,18 @@ import static fr.abes.bestppn.utils.LogMarkers.TECHNICAL;
 @Service
 public class LogFileService {
 
-    public enum LoadResult { SUCCESS, REJECTED, FAILED }
-
     @Value("${abes.pathToKbart}")
     private String pathToKbart;
 
     /**
-     * Méthode qui créé le rapport d'execution dans un fichier log indépendant du reste de l'application
+     * Publie une synthèse complète de l'étape KBART dans un fichier log indépendant,
+     * sans attester la fin Sudoc.
      *
      * @param fileName        le nom du fichier
      * @param executionReport le rapport d'exécution qui sert à alimenter le fichier
      * @param isForced        indicateur si le traitement est forcé
+     * @param result          résultat explicite de la finalisation KBART
      */
-    public void createExecutionReport(String fileName, ExecutionReport executionReport, boolean isForced) throws IOException {
-        createExecutionReport(fileName, executionReport, isForced, LoadResult.SUCCESS);
-    }
-
-    /** Publie une synthèse complète de l'étape KBART, sans attester la fin Sudoc. */
     public void createExecutionReport(String fileName, ExecutionReport executionReport, boolean isForced,
                                       LoadResult result) throws IOException {
         Path directory = Path.of(pathToKbart);

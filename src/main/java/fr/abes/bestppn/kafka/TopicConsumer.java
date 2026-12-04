@@ -24,7 +24,7 @@ import java.net.URISyntaxException;
 import java.util.Calendar;
 import java.util.Map;
 
-import static fr.abes.bestppn.service.LogFileService.LoadResult;
+import fr.abes.bestppn.utils.LoadResult;
 
 import static fr.abes.bestppn.utils.LogMarkers.FUNCTIONAL;
 import static fr.abes.bestppn.utils.LogMarkers.TECHNICAL;
@@ -186,7 +186,10 @@ public class TopicConsumer {
                 if (failure == null) {
                     emailService.sendMailWithAttachment(filename, currentWork.getMailAttachment());
                 } else {
-                    emailService.sendProductionErrorEmail(filename, failure.getMessage());
+                    String errorMessage = (failure.getMessage() != null && !failure.getMessage().isBlank())
+                            ? failure.getMessage()
+                            : failure.toString();
+                    emailService.sendProductionErrorEmail(filename, errorMessage);
                 }
             } catch (RuntimeException e) {
                 log.error(TECHNICAL, "Échec de notification du fichier {}", filename, e);

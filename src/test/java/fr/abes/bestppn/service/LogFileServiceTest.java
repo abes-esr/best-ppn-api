@@ -1,6 +1,7 @@
 package fr.abes.bestppn.service;
 
 import fr.abes.bestppn.model.entity.ExecutionReport;
+import fr.abes.bestppn.utils.LoadResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class LogFileServiceTest {
 
     @Test
     void publishesCompleteSummaryWithHistoricalHeaderAndExplicitResult() throws IOException {
-        service.createExecutionReport(filename, report, true);
+        service.createExecutionReport(filename, report, true, LoadResult.SUCCESS);
 
         assertEquals(List.of("TOTAL LINES : 3", "LINES OK : 1",
                 "LINES WITH INPUT DATA ERRORS : 1", "LINES WITH ERRORS IN BESTPPN SEARCH : 1",
@@ -48,7 +49,7 @@ class LogFileServiceTest {
     void replacesPreviousSummaryCompletely() throws IOException {
         Files.writeString(target(), "Ancienne synthèse\nAncienne fin à ne pas conserver\n");
 
-        service.createExecutionReport(filename, report, false);
+        service.createExecutionReport(filename, report, false, LoadResult.SUCCESS);
 
         assertEquals(6, Files.readAllLines(target()).size());
         assertFalse(Files.readString(target()).contains("Ancienne"));
@@ -60,7 +61,7 @@ class LogFileServiceTest {
         Path nested = directory.resolve("nested/reports");
         ReflectionTestUtils.setField(service, "pathToKbart", nested.toString());
 
-        service.createExecutionReport(filename, report, false);
+        service.createExecutionReport(filename, report, false, LoadResult.SUCCESS);
 
         assertTrue(Files.isRegularFile(nested.resolve(filename.replace(".tsv", ".log"))));
     }
@@ -72,7 +73,7 @@ class LogFileServiceTest {
         Path history = target().resolve("historique.log");
         Files.writeString(history, "Historique intact");
 
-        assertThrows(IOException.class, () -> service.createExecutionReport(filename, report, false));
+        assertThrows(IOException.class, () -> service.createExecutionReport(filename, report, false, LoadResult.SUCCESS));
 
         assertEquals("Historique intact", Files.readString(history));
         assertNoTemporaryFiles();

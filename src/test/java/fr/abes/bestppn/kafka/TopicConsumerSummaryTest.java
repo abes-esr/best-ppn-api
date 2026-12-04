@@ -213,6 +213,22 @@ class TopicConsumerSummaryTest {
         assertTrue(pending.isEmpty());
     }
 
+    static Stream<Throwable> failuresWithoutReadableMessage() {
+        return Stream.of(new NullPointerException(), new IllegalStateException("   "));
+    }
+
+    @ParameterizedTest
+    @MethodSource("failuresWithoutReadableMessage")
+    void failureWithoutMessageUsesNonEmptyFallbackInErrorEmail(Throwable failure) throws Throwable {
+        doThrow(failure).when(kbart).commitDatas("TEST", base + ".tsv");
+
+        assertDoesNotThrow(() -> send("", true));
+
+        assertSummary("", "FAILED", 0);
+        verify(email).sendProductionErrorEmail(base + ".tsv", failure.toString());
+        assertTrue(pending.isEmpty());
+    }
+
     @Test
     void newRejectedAttemptReplacesPreviousSuccessWithoutTouchingAnotherMode() throws Exception {
         send("", true);
